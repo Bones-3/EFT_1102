@@ -19,11 +19,12 @@ pipeline {
       steps {
         sh '''
           [ -f app.pid ] && kill $(cat app.pid) || true
+          rm -f example.db
           venv/bin/python create_db.py
-          JENKINS_NODE_COOKIE=dontKillMe nohup venv/bin/python app.py > app.log 2>&1 &
+          JENKINS_NODE_COOKIE=dontKillMe nohup venv/bin/python vulnerable_flask_app.py > app.log 2>&1 &
           echo $! > app.pid
           sleep 5
-          curl -f -s -o /dev/null http://localhost:5000/login
+          curl -f -s -o /dev/null http://localhost:5000/ || { cat app.log; exit 1; }
         '''
       }
     }
