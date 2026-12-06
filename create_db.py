@@ -8,7 +8,7 @@ conn = sqlite3.connect('example.db')
 c = conn.cursor()
 
 # Eliminar la tabla de usuarios si ya fue creada
-cursor.execute('DROP TABLE IF EXISTS usuarios')
+c.execute('DROP TABLE IF EXISTS usuarios')
 # Crear la tabla de usuarios
 c.execute('''
     CREATE TABLE users (
