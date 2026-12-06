@@ -7,11 +7,13 @@ conn = sqlite3.connect('example.db')
 # Crear un cursor
 c = conn.cursor()
 
+# Eliminar la tabla de usuarios si ya fue creada
+cursor.execute('DROP TABLE IF EXISTS usuarios')
 # Crear la tabla de usuarios
 c.execute('''
     CREATE TABLE users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT NOT NULL,
+        username TEXT NOT NULL UNIQUE,
         password TEXT NOT NULL,
         role TEXT NOT NULL
     )
