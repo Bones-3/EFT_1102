@@ -19,7 +19,7 @@ pipeline {
       steps {
         sh '''
           [ -f app.pid ] && kill $(cat app.pid) || true
-          venv/bin/python init_db.py
+          venv/bin/python create_db.py
           JENKINS_NODE_COOKIE=dontKillMe nohup venv/bin/python app.py > app.log 2>&1 &
           echo $! > app.pid
           sleep 5
