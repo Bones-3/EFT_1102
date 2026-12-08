@@ -2,6 +2,7 @@ from flask import Flask, request, render_template_string, session, redirect, url
 import sqlite3
 import os
 import hashlib
+import re
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
@@ -16,6 +17,10 @@ def get_db_connection():
 def hash_password(password):
     return hashlib.sha256(password.encode()).hexdigest()
 
+USERNAME_RE = re.compile(r'[A-Za-z0-9_]{3,30}')
+
+def validar_username(username):
+    return bool(USERNAME_RE.fullmatch(username))
 
 @app.route('/')
 def index():
@@ -41,25 +46,32 @@ def index():
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        username = request.form['username']
-        password = request.form['password']
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '').strip()
 
-        conn = get_db_connection()
+        errores = []
+        user = None
 
-        # Inyección de SQL solo si se detecta un payload de inyección de SQL
-        if "' OR '" in password:
-            query = "SELECT * FROM users WHERE username = '{}' AND password = '{}'".format(
-                username, password)
-            user = conn.execute(query).fetchone()
-        else:
+        if not validar_username(username):
+            errores.append("El nombre de usuario solo permite letras, números y guiones bajos.")
+        if not password:
+            errores.append("La contraseña no puede estar vacía.")
+
+        if not errores:
+            conn = get_db_connection()
             query = "SELECT * FROM users WHERE username = ? AND password = ?"
-            hashed_password = hash_password(password)
-            user = conn.execute(query, (username, hashed_password)).fetchone()
+            user = conn.execute(query, (username, hash_password(password))).fetchone()
+            conn.close()
+
+            if not user:
+                errores.append("Credenciales inválidas.")
 
         if user:
+            session.clear()
             session['user_id'] = user['id']
             session['role'] = user['role']
             return redirect(url_for('dashboard'))
+
         else:
             return render_template_string('''
                 <!doctype html>
@@ -73,7 +85,9 @@ def login():
                 <body>
                     <div class="container">
                         <h1 class="mt-5">Login</h1>
-                        <div class="alert alert-danger" role="alert">Invalid credentials!</div>
+                         {% for e in errores %}
+                            <div class="alert alert-danger" role="alert">{{ e }}</div>
+                         {% endfor %}
                         <form method="post">
                             <div class="form-group">
                                 <label for="username">Username</label>
@@ -88,7 +102,7 @@ def login():
                     </div>
                 </body>
                 </html>
-            ''')
+            ''', errores=errores)
     return render_template_string('''
         <!doctype html>
         <html lang="en">
