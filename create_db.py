@@ -1,5 +1,5 @@
 import sqlite3
-import hashlib
+from werkzeug.security import generate_password_hash
 
 # Conexión a la base de datos (se creará automáticamente si no existe)
 conn = sqlite3.connect('example.db')
@@ -8,7 +8,7 @@ conn = sqlite3.connect('example.db')
 c = conn.cursor()
 
 # Eliminar la tabla de usuarios si ya fue creada
-c.execute('DROP TABLE IF EXISTS usuarios')
+c.execute('DROP TABLE IF EXISTS users')
 # Crear la tabla de usuarios
 c.execute('''
     CREATE TABLE users (
@@ -23,8 +23,7 @@ c.execute('''
 
 
 def hash_password(password):
-    return hashlib.sha256(password.encode()).hexdigest()
-
+    return generate_password_hash(password)
 
 # Insertar un usuario de prueba (las contraseñas están en SHA256 de 'password')
 c.execute('''
@@ -33,6 +32,8 @@ c.execute('''
     ('user', ?, 'user')
 ''', (hash_password('password'), hash_password('password')))
 
+# Eliminar la tabla de comentarios si ya fue creada
+c.execute('DROP TABLE IF EXISTS comments')
 # Crear la tabla de comentarios
 c.execute('''
     CREATE TABLE comments (

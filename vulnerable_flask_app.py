@@ -1,9 +1,9 @@
 from flask import Flask, request, render_template_string, session, redirect, url_for
 import sqlite3
 import os
-import hashlib
 import re
 from flask_wtf import CSRFProtect
+from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
@@ -19,10 +19,12 @@ def get_db_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
-
 def hash_password(password):
-    return hashlib.sha256(password.encode()).hexdigest()
+    return generate_password_hash(password)
 
+def verify_password(password, stored_hash):
+    return check_password_hash(stored_hash, password)
+    
 USERNAME_RE = re.compile(r'[A-Za-z0-9_]{3,30}')
 
 def validar_username(username):
@@ -65,19 +67,18 @@ def login():
 
         if not errores:
             conn = get_db_connection()
-            query = "SELECT * FROM users WHERE username = ? AND password = ?"
-            user = conn.execute(query, (username, hash_password(password))).fetchone()
+            query = "SELECT * FROM users WHERE username = ?"
+            user = conn.execute(query, (username,)).fetchone()
             conn.close()
 
-            if not user:
+            if user and verify_password(password, user['password']):
+                session.clear()
+                session['user_id'] = user['id']
+                session['role'] = user['role']
+                return redirect(url_for('dashboard'))
+            else:
                 errores.append("Credenciales inválidas.")
-
-        if user:
-            session.clear()
-            session['user_id'] = user['id']
-            session['role'] = user['role']
-            return redirect(url_for('dashboard'))
-
+                
         else:
             return render_template_string('''
                 <!doctype html>
