@@ -3,10 +3,16 @@ import sqlite3
 import os
 import hashlib
 import re
+from flask_wtf import CSRFProtect
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
 
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_SECURE'] = True  # Ponlo en False solo mientras pruebes en http://127.0.0.1 sin HTTPS
+
+csrf = CSRFProtect(app)
 
 def get_db_connection():
     conn = sqlite3.connect('example.db')
@@ -89,6 +95,7 @@ def login():
                             <div class="alert alert-danger" role="alert">{{ e }}</div>
                          {% endfor %}
                         <form method="post">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <div class="form-group">
                                 <label for="username">Username</label>
                                 <input type="text" class="form-control" id="username" name="username">
@@ -116,6 +123,7 @@ def login():
             <div class="container">
                 <h1 class="mt-5">Login</h1>
                 <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="form-group">
                         <label for="username">Username</label>
                         <input type="text" class="form-control" id="username" name="username">
@@ -156,6 +164,7 @@ def dashboard():
             <div class="container">
                 <h1 class="mt-5">Welcome, user {{ user_id }}!</h1>
                 <form action="/submit_comment" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="form-group">
                         <label for="comment">Comment</label>
                         <textarea class="form-control" id="comment" name="comment" rows="3"></textarea>
