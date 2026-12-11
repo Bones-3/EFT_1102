@@ -214,7 +214,7 @@ def submit_comment():
     if 'user_id' not in session:
         return redirect(url_for('login'))
 
-    comment = request.form['comment']
+    comment = request.form.get['comment']
     user_id = session['user_id']
 
     conn = get_db_connection()
