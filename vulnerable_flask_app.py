@@ -21,7 +21,7 @@ LOGIN_ATTEMPTS = metrics.counter(
 
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
-app.config['SESSION_COOKIE_SECURE'] = True  # Ponlo en False solo mientras pruebes en http://127.0.0.1 sin HTTPS
+app.config['SESSION_COOKIE_SECURE'] = True  
 
 csrf = CSRFProtect(app)
 
