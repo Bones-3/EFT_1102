@@ -4,9 +4,20 @@ import os
 import re
 from flask_wtf import CSRFProtect
 from werkzeug.security import generate_password_hash, check_password_hash
+from prometheus_flask_exporter import PrometheusMetrics
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 app = Flask(__name__)
 app.secret_key = os.urandom(24)
+limiter = Limiter(get_remote_address, app=app, default_limits=[])
+metrics = PrometheusMetrics(app)
+metrics.info('app_info', 'Aplicación SecureDev', version='1.0.0')
+
+LOGIN_ATTEMPTS = metrics.counter(
+    'login_attempts_total', 'Intentos de inicio de sesión por resultado',
+    labels={'resultado': lambda: getattr(request, '_login_result', 'desconocido')}
+)
 
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
@@ -30,6 +41,14 @@ USERNAME_RE = re.compile(r'[A-Za-z0-9_]{3,30}')
 def validar_username(username):
     return bool(USERNAME_RE.fullmatch(username))
 
+@app.after_request
+def set_security_headers(resp):
+    resp.headers['X-Frame-Options'] = 'DENY'
+    resp.headers['X-Content-Type-Options'] = 'nosniff'
+    resp.headers['Content-Security-Policy'] = "default-src 'self'; style-src 'self' https://maxcdn.bootstrapcdn.com"
+    resp.headers['Referrer-Policy'] = 'same-origin'
+    return resp
+
 @app.route('/')
 def index():
     return render_template_string('''
@@ -52,6 +71,8 @@ def index():
 
 
 @app.route('/login', methods=['GET', 'POST'])
+@limiter.limit("3 per minute")
+@LOGIN_ATTEMPTS
 def login():
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
@@ -75,11 +96,15 @@ def login():
                 session.clear()
                 session['user_id'] = user['id']
                 session['role'] = user['role']
+                request._login_result = 'exitoso'
                 return redirect(url_for('dashboard'))
             else:
+                request._login_result = 'fallido'
                 errores.append("Credenciales inválidas.")
-                
         else:
+            request._login_result = 'invalido'
+
+        if errores:
             return render_template_string('''
                 <!doctype html>
                 <html lang="en">
@@ -225,4 +250,4 @@ def admin():
 
 
 if __name__ == '__main__':
-    app.run(debug=False)
+    app.run(host='0.0.0.0', port=5000)
